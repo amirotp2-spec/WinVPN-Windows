@@ -35,7 +35,7 @@ jobs:
       - name: Download official Wintun runtime
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri 'https://www.wireguard.com/builds/wintun-0.14.1.zip' -OutFile wintun.zip
+          Invoke-WebRequest -Uri 'https://www.wintun.net/builds/wintun-0.14.1.zip' -OutFile wintun.zip
           Expand-Archive wintun.zip -DestinationPath wintun-unpacked -Force
           $dll = Get-ChildItem wintun-unpacked -Filter wintun.dll -Recurse | Where-Object { $_.FullName -match 'amd64' } | Select-Object -First 1
           if (-not $dll) { throw 'Wintun amd64 DLL was not found.' }
