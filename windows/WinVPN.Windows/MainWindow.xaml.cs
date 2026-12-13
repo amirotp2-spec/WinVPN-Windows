@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using WinVPN.Windows.Models;
 using WinVPN.Windows.Services;
-
+using System.IO;
 namespace WinVPN.Windows;
 
 public partial class MainWindow : Window
