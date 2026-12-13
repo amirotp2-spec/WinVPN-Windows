@@ -1,0 +1,51 @@
+name: Windows EXE build
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+      - 'README.md'
+permissions:
+  contents: read
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish WinVPN desktop
+        shell: pwsh
+        run: dotnet publish windows/WinVPN.Windows/WinVPN.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Download sing-box Windows runtime
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/SagerNet/sing-box/releases/latest' -Headers @{ 'User-Agent' = 'WinVPN-Build' }
+          $asset = $release.assets | Where-Object { $_.name -match 'windows-amd64.*\.zip$' } | Select-Object -First 1
+          if (-not $asset) { throw 'Could not find sing-box windows-amd64 release archive.' }
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile sing-box.zip
+          Expand-Archive sing-box.zip -DestinationPath sing-box-unpacked -Force
+          $exe = Get-ChildItem sing-box-unpacked -Filter sing-box.exe -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'sing-box.exe was not present in the release archive.' }
+          Copy-Item $exe.FullName publish/sing-box.exe
+      - name: Download official Wintun runtime
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://www.wireguard.com/builds/wintun-0.14.1.zip' -OutFile wintun.zip
+          Expand-Archive wintun.zip -DestinationPath wintun-unpacked -Force
+          $dll = Get-ChildItem wintun-unpacked -Filter wintun.dll -Recurse | Where-Object { $_.FullName -match 'amd64' } | Select-Object -First 1
+          if (-not $dll) { throw 'Wintun amd64 DLL was not found.' }
+          Copy-Item $dll.FullName publish/wintun.dll
+      - name: Package Windows release
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath WinVPN-Windows-x64.zip -Force
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinVPN-Windows-x64
+          path: WinVPN-Windows-x64.zip
+          if-no-files-found: error
